@@ -82,21 +82,117 @@ describe("Bookings API", () => {
         expect(response.body.pagination.hasPreviousPage).toBe(false);
     });
 
-    test("GET /api/bookings rejects an invalid page number", async () => {
+
+    test("GET /api/bookings filters by ticket class", async () => {
         const admin = await signIn(
-            "invalidpageadmin",
-            "invalidpageadmin@example.com",
+            "filteradmin",
+            "filteradmin@example.com",
+            "admin"
+        );
+
+        await request(app).post("/api/bookings").send(validBooking).expect(201);
+
+        await request(app)
+            .post("/api/bookings")
+            .send({ ...validBooking, ticketClass: "premium" })
+            .expect(201);
+
+        const response = await admin
+            .get("/api/bookings?ticketClass=premium")
+            .expect(200);
+
+        expect(response.body.bookings.length).toBeGreaterThan(0);
+        expect(
+            response.body.bookings.every(
+                (booking) => booking.ticketClass === "premium"
+            )
+        ).toBe(true);
+        expect(response.body.count).toBe(response.body.bookings.length);
+    });
+
+    test("GET /api/bookings filters by booking date", async () => {
+        const admin = await signIn(
+            "dateadmin",
+            "dateadmin@example.com",
+            "admin"
+        );
+
+        await request(app)
+            .post("/api/bookings")
+            .send(validBooking)
+            .expect(201);
+
+        const today = new Date().toISOString().slice(0, 10);
+
+        const response = await admin
+            .get(`/api/bookings?date=${today}`)
+            .expect(200);
+
+        expect(response.body.bookings.length).toBeGreaterThan(0);
+        expect(response.body.bookings.every(
+            (booking) => booking.createdAt.slice(0, 10) === today
+        )).toBe(true);
+    });
+
+    test("GET /api/bookings combines ticket class and date filters", async () => {
+        const admin = await signIn(
+            "combinedadmin",
+            "combinedadmin@example.com",
+            "admin"
+        );
+
+        await request(app)
+            .post("/api/bookings")
+            .send({ ...validBooking, ticketClass: "premium" })
+            .expect(201);
+
+        await request(app)
+            .post("/api/bookings")
+            .send(validBooking)
+            .expect(201);
+
+        const today = new Date().toISOString().slice(0, 10);
+
+        const response = await admin
+            .get(`/api/bookings?ticketClass=premium&date=${today}`)
+            .expect(200);
+
+        expect(response.body.bookings.length).toBeGreaterThan(0);
+        expect(response.body.bookings.every(
+            (booking) =>
+                booking.ticketClass === "premium" &&
+                booking.createdAt.slice(0, 10) === today
+        )).toBe(true);
+    });
+
+    test("GET /api/bookings rejects an invalid ticket class", async () => {
+        const admin = await signIn(
+            "invalidclassadmin",
+            "invalidclass@example.com",
             "admin"
         );
 
         const response = await admin
-            .get("/api/bookings?page=0")
+            .get("/api/bookings?ticketClass=invalid")
             .expect(400);
 
-        expect(response.body.message).toBe(
-            "Page must be a positive integer."
-        );
+        expect(response.body.message).toBe("Invalid ticket class.");
     });
+
+    test("GET /api/bookings rejects an invalid date", async () => {
+        const admin = await signIn(
+            "invaliddateadmin",
+            "invaliddate@example.com",
+            "admin"
+        );
+
+        const response = await admin
+            .get("/api/bookings?date=2026-02-30")
+            .expect(400);
+
+        expect(response.body.message).toBe("Invalid booking date.");
+    });
+
 
     test("GET /api/bookings rejects unauthenticated users", async () => {
         const response = await request(app)

@@ -466,6 +466,22 @@ router.get(
  *           minimum: 1
  *           default: 1
  *         example: 1
+ *       - in: query
+ *         name: ticketClass
+ *         required: false
+ *         description: Filter bookings by ticket class.
+ *         schema:
+ *           type: string
+ *           enum: [standard, premium, first]
+ *         example: premium
+ *       - in: query
+ *         name: date
+ *         required: false
+ *         description: Filter bookings by creation date (UTC).
+ *         schema:
+ *           type: string
+ *           format: date
+ *         example: "2026-12-01"
  *     responses:
  *       200:
  *         description: Paginated bookings retrieved successfully
