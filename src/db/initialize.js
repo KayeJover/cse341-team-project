@@ -23,6 +23,11 @@ const initializeDatabase = async (db) => {
     await collection.insertMany(documents);
   }
 
+  await db.collection("trips").createIndex(
+    { id: 1 },
+    { unique: true }
+  );
+
   const bookings = db.collection('bookings');
   await bookings.deleteMany({});
   await bookings.createIndex({ id: 1 }, { unique: true });
