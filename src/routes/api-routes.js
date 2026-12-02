@@ -9,11 +9,14 @@ import {
     logout,
 } from "../controllers/auth.js";
 
-import { requireApiLogin, requireAuth } from "../middleware/auth.js";
+import { requireApiLogin, requireApiRole, requireAuth } from "../middleware/auth.js";
 
 import {
     getAllTrips,
     getTripById,
+    createTrip,
+    updateTrip,
+    deleteTrip,
 } from "../controllers/trips.js";
 
 import {
@@ -167,6 +170,11 @@ router.get("/auth/me", requireAuth, (req, res) => {
 // Trips routes
 router.get("/trips", getAllTrips);
 router.get("/trips/:tripId", getTripById);
+
+// Administrator-only Trips write routes
+router.post("/trips", requireApiRole("admin"), createTrip);
+router.put("/trips/:tripId", requireApiRole("admin"), updateTrip);
+router.delete("/trips/:tripId", requireApiRole("admin"), deleteTrip);
 
 // ==========================================
 // STATIONS API
