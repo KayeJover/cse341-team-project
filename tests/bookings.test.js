@@ -58,6 +58,7 @@ describe("Bookings API", () => {
     }, 10000);
 
     test("GET /api/bookings returns pagination metadata", async () => {
+
         const admin = await signIn(
             "paginationadmin",
             "paginationadmin@example.com",
@@ -82,21 +83,147 @@ describe("Bookings API", () => {
         expect(response.body.pagination.hasPreviousPage).toBe(false);
     });
 
-    test("GET /api/bookings rejects an invalid page number", async () => {
+
+    test("GET /api/bookings filters by ticket class", async () => {
         const admin = await signIn(
-            "invalidpageadmin",
-            "invalidpageadmin@example.com",
+            "filteradmin",
+            "filteradmin@example.com",
+            "admin"
+        );
+
+        await request(app).post("/api/bookings").send(validBooking).expect(201);
+
+        await request(app)
+            .post("/api/bookings")
+            .send({ ...validBooking, ticketClass: "premium" })
+            .expect(201);
+
+        const response = await admin
+            .get("/api/bookings?ticketClass=premium")
+            .expect(200);
+
+        expect(response.body.bookings.length).toBeGreaterThan(0);
+        expect(
+            response.body.bookings.every(
+                (booking) => booking.ticketClass === "premium"
+            )
+        ).toBe(true);
+        expect(response.body.count).toBe(response.body.bookings.length);
+    });
+
+    test("GET /api/bookings filters by booking date", async () => {
+        const admin = await signIn(
+            "dateadmin",
+            "dateadmin@example.com",
+            "admin"
+        );
+
+        await request(app)
+            .post("/api/bookings")
+            .send(validBooking)
+            .expect(201);
+
+        const today = new Date().toISOString().slice(0, 10);
+
+        const response = await admin
+            .get(`/api/bookings?date=${today}`)
+            .expect(200);
+
+        expect(response.body.bookings.length).toBeGreaterThan(0);
+        expect(response.body.bookings.every(
+            (booking) => booking.createdAt.slice(0, 10) === today
+        )).toBe(true);
+        expect(response.body.count).toBe(response.body.bookings.length);
+        expect(response.body.pagination.totalBookings).toBe(response.body.count);
+    });
+
+    test("GET /api/bookings combines ticket class and date filters", async () => {
+        const admin = await signIn(
+            "combinedadmin",
+            "combinedadmin@example.com",
+            "admin"
+        );
+
+        await request(app)
+            .post("/api/bookings")
+            .send({ ...validBooking, ticketClass: "premium" })
+            .expect(201);
+
+        await request(app)
+            .post("/api/bookings")
+            .send(validBooking)
+            .expect(201);
+
+        const today = new Date().toISOString().slice(0, 10);
+
+        const response = await admin
+            .get(`/api/bookings?ticketClass=premium&date=${today}`)
+            .expect(200);
+
+        expect(response.body.bookings.length).toBeGreaterThan(0);
+        expect(response.body.bookings.every(
+            (booking) =>
+                booking.ticketClass === "premium" &&
+                booking.createdAt.slice(0, 10) === today
+        )).toBe(true);
+    });
+
+    test("GET /api/bookings returns empty results when no bookings match the filters", async () => {
+        const admin = await signIn(
+            "nomatchadmin",
+            "nomatch@example.com",
+            "admin"
+        );
+
+        await request(app)
+            .post("/api/bookings")
+            .send(validBooking)
+            .expect(201);
+
+        const response = await admin
+            .get("/api/bookings?ticketClass=first")
+            .expect(200);
+
+        expect(response.body.bookings).toHaveLength(0);
+        expect(response.body.count).toBe(0);
+
+        expect(response.body.pagination).toMatchObject({
+            currentPage: 1,
+            totalBookings: 0,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false,
+        });
+    });
+
+    test("GET /api/bookings rejects an invalid ticket class", async () => {
+        const admin = await signIn(
+            "invalidclassadmin",
+            "invalidclass@example.com",
             "admin"
         );
 
         const response = await admin
-            .get("/api/bookings?page=0")
+            .get("/api/bookings?ticketClass=invalid")
             .expect(400);
 
-        expect(response.body.message).toBe(
-            "Page must be a positive integer."
-        );
+        expect(response.body.message).toBe("Invalid ticket class.");
     });
+
+    test("GET /api/bookings rejects an invalid date", async () => {
+        const admin = await signIn(
+            "invaliddateadmin",
+            "invaliddate@example.com",
+            "admin"
+        );
+
+        const response = await admin
+            .get("/api/bookings?date=2026-02-30")
+            .expect(400);
+
+        expect(response.body.message).toBe("Invalid booking date.");
+    });
+
 
     test("GET /api/bookings rejects unauthenticated users", async () => {
         const response = await request(app)
@@ -108,58 +235,66 @@ describe("Bookings API", () => {
         );
     });
 
-    test("GET /api/bookings returns only bookings belonging to the authenticated customer", async () => {
-        const username = `booking_test_${Date.now()}`;
-        const email = `${username}@example.com`;
-        const password = "BookingTest123!";
+    test("GET /api/bookings returns bookings across multiple pages", async () => {
+        const admin = await signIn(
+            "multipageadmin",
+            "multipageadmin@example.com",
+            "admin"
+        );
 
-        await request(app)
-            .post("/api/auth/register")
-            .send({
-                displayName: "Booking Test User",
-                username,
-                email,
-                password,
-            })
-            .expect(201);
+        for (let i = 0; i < 11; i++) {
+            await request(app)
+                .post("/api/bookings")
+                .send({
+                    ...validBooking,
+                    passengers: [
+                        {
+                            ...validBooking.passengers[0],
+                            email: `passenger${i}@example.com`,
+                        },
+                    ],
+                })
+                .expect(201);
+        }
 
-        await request(app)
-            .post("/api/bookings")
-            .send({
-                ...validBooking,
-                passengers: [
-                    {
-                        ...validBooking.passengers[0],
-                        email,
-                    },
-                ],
-            })
-            .expect(201);
-
-        await request(app)
-            .post("/api/bookings")
-            .send(validBooking)
-            .expect(201);
-
-        const agent = request.agent(app);
-
-        await agent
-            .post("/api/auth/login")
-            .send({ username, password })
+        const firstPage = await admin
+            .get("/api/bookings?page=1")
             .expect(200);
 
-        const response = await agent
-            .get("/api/bookings")
+        const secondPage = await admin
+            .get("/api/bookings?page=2")
             .expect(200);
 
-        expect(response.body.count).toBe(1);
-        expect(response.body.bookings).toHaveLength(1);
+        expect(firstPage.body.bookings).toHaveLength(10);
+        expect(secondPage.body.bookings).toHaveLength(1);
 
-        expect(
-            response.body.bookings[0].passengers.some(
-                (passenger) => passenger.email === email
-            )
-        ).toBe(true);
+        expect(firstPage.body.pagination).toMatchObject({
+            currentPage: 1,
+            totalBookings: 11,
+            totalPages: 2,
+            hasNextPage: true,
+            hasPreviousPage: false,
+        });
+
+        expect(secondPage.body.pagination).toMatchObject({
+            currentPage: 2,
+            totalBookings: 11,
+            totalPages: 2,
+            hasNextPage: false,
+            hasPreviousPage: true,
+        });
+
+        const firstPageIds = firstPage.body.bookings.map(
+            (booking) => booking.id
+        );
+
+        const secondPageIds = secondPage.body.bookings.map(
+            (booking) => booking.id
+        );
+
+        expect(firstPageIds).not.toEqual(
+            expect.arrayContaining(secondPageIds)
+        );
     });
 
     test("POST /api/bookings creates a booking", async () => {

@@ -108,11 +108,13 @@ const respondToMissingAccessibleBooking = (res) => {
     return res.status(404).json({ message: "Booking not found." });
 };
 
+
 // GET /api/bookings
 export const getAllBookings = async (req, res, next) => {
     try {
         const page = Number(req.query.page ?? 1);
         const limit = 10;
+        const { ticketClass, date } = req.query;
 
         if (!Number.isInteger(page) || page < 1) {
             return res.status(400).json({
@@ -120,7 +122,48 @@ export const getAllBookings = async (req, res, next) => {
             });
         }
 
+        const validTicketClasses = ["standard", "premium", "first"];
+
+        if (ticketClass && !validTicketClasses.includes(ticketClass)) {
+            return res.status(400).json({
+                message: "Invalid ticket class.",
+            });
+        }
+
         const filter = bookingAccessFilter(req.user);
+
+        if (ticketClass) {
+            filter.ticketClass = ticketClass;
+        }
+
+        if (date) {
+            const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+            if (!datePattern.test(date)) {
+                return res.status(400).json({
+                    message: "Date must be in YYYY-MM-DD format.",
+                });
+            }
+
+            const startDate = new Date(`${date}T00:00:00.000Z`);
+
+            if (
+                Number.isNaN(startDate.getTime()) ||
+                startDate.toISOString().slice(0, 10) !== date
+            ) {
+                return res.status(400).json({
+                    message: "Invalid booking date.",
+                });
+            }
+
+            const endDate = new Date(startDate);
+            endDate.setUTCDate(endDate.getUTCDate() + 1);
+
+            filter.createdAt = {
+                $gte: startDate,
+                $lt: endDate,
+            };
+        }
 
         const totalBookings = await countBookings(filter);
         const totalPages = Math.ceil(totalBookings / limit);
@@ -146,6 +189,7 @@ export const getAllBookings = async (req, res, next) => {
         return next(error);
     }
 };
+
 
 // GET /api/bookings/:bookingId
 export const getBookingHandler = async (req, res, next) => {
