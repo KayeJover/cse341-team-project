@@ -199,6 +199,14 @@ describe("Bookings API", () => {
 
         expect(response.body.booking.unitPrice).toBe(expectedPrice);
         expect(response.body.booking.totalAmount).toBe(expectedPrice);
+
+        const savedBooking = await db.collection("bookings").findOne({
+            id: response.body.booking.id,
+        });
+
+        expect(savedBooking).not.toBeNull();
+        expect(savedBooking.ticketClass).toBe("standard");
+        expect(savedBooking.status).toBe("confirmed");
     });
 
     test("POST /api/bookings rejects invalid passenger information", async () => {
@@ -283,6 +291,14 @@ describe("Bookings API", () => {
         expect(response.body.booking.status).toBe("cancelled");
         expect(response.body.booking.ticketClass).toBe("standard");
         expect(response.body.booking.passengers).toHaveLength(1);
+        const db = getDb();
+        const updatedBooking = await db.collection("bookings").findOne({
+            id: bookingId,
+        });
+
+        expect(updatedBooking).not.toBeNull();
+        expect(updatedBooking.status).toBe("cancelled");
+        expect(updatedBooking.ticketClass).toBe("standard");
     });
 
     test("PUT /api/bookings/:bookingId updates ticket class and recalculates fare", async () => {
@@ -349,6 +365,13 @@ describe("Bookings API", () => {
         expect(response.body.message).toBe(
             "Booking deleted successfully."
         );
+
+        const db = getDb();
+        const deletedBooking = await db.collection("bookings").findOne({
+            id: bookingId,
+        });
+
+        expect(deletedBooking).toBeNull();
 
         await admin.get(`/api/bookings/${bookingId}`).expect(404);
     });
