@@ -1,6 +1,8 @@
 
 import { describe, expect, test, inject } from 'vitest';
 import request from 'supertest';
+import bcrypt from 'bcrypt';
+import User from '../src/models/schemas/users.js';
 import Role from '../src/models/schemas/roles.js';
 
 const mongoUri = inject('MONGODB_TEST_URI');
@@ -21,20 +23,56 @@ describe('Authentication E2E Tests', () => {
         );
     });
 
-    test('POST /api/auth/register should create a customer account', async () => {
-        const response = await request(app)
-            .post('/api/auth/register')
-            .send({
-                displayName: 'E2E Test User',
-                username: 'e2e_test_user',
-                email: 'e2e_test@example.com',
-                password: 'E2ETest123!'
-            });
+    test('POST /api/auth/register should persist a customer account with a hashed password', async () => {
+        const account = {
+            displayName: 'E2E Test User',
+            username: 'e2e_test_user',
+            email: 'e2e_test@example.com',
+            password: 'E2ETest123!'
+        };
+        const response = await request(app).post('/api/auth/register').send(account);
 
         expect(response.status).toBe(201);
         expect(response.body.message).toBe('Registration successful.');
-        expect(response.body.user.username).toBe('e2e_test_user');
-        expect(response.body.user.role).toBe('customer');
+
+        const savedUser = await User.findOne({ username: account.username }).lean();
+        const customerRole = await Role.findOne({ name: 'customer' }).lean();
+        expect(savedUser).toMatchObject({
+            displayName: account.displayName,
+            email: account.email,
+            role: customerRole._id
+        });
+        expect(savedUser.passwordHash).not.toBe(account.password);
+        expect(await bcrypt.compare(account.password, savedUser.passwordHash)).toBe(true);
+        expect(response.body.user).toEqual({
+            id: savedUser._id.toString(),
+            displayName: account.displayName,
+            username: account.username,
+            email: account.email,
+            role: 'customer'
+        });
+    });
+
+    test('POST /api/auth/register should reject a duplicate and preserve the saved account', async () => {
+        const account = {
+            displayName: 'Original User',
+            username: 'original_user',
+            email: 'original@example.com',
+            password: 'OriginalTest123!'
+        };
+        await request(app).post('/api/auth/register').send(account).expect(201);
+        const original = await User.findOne({ username: account.username }).lean();
+
+        await request(app).post('/api/auth/register').send({
+            ...account,
+            displayName: 'Changed User',
+            password: 'ChangedTest123!'
+        }).expect(409);
+
+        const matchingUsers = await User.find({
+            $or: [{ username: account.username }, { email: account.email }]
+        }).lean();
+        expect(matchingUsers).toEqual([original]);
     });
 
     test('POST /api/auth/login should authenticate a registered user', async () => {
