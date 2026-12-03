@@ -109,3 +109,44 @@ test("rejects invalid filters and protects filtered responses", async () => {
     await admin.get("/api/users").query({ search: "a".repeat(101) }).expect(400);
     await customer.get("/api/users?role=admin").expect(403);
 });
+
+test("paginates matching users and reports totals for the filtered list", async () => {
+    const query = { role: "customer", search: "passenger1", limit: 1 };
+    const first = (await admin.get("/api/users").query(query).expect(200)).body;
+    const second = (await admin.get("/api/users").query({ ...query, page: 2 }).expect(200)).body;
+
+    expect(first.users.map(({ username, role }) => ({ username, role }))).toEqual([
+        { username: "passenger10", role: "customer" },
+    ]);
+    expect(second.users.map(({ username, role }) => ({ username, role }))).toEqual([
+        { username: "passenger11", role: "customer" },
+    ]);
+
+    expect(first.pagination).toEqual({
+        currentPage: 1,
+        itemsPerPage: 1,
+        totalItems: 2,
+        totalPages: 2,
+        role: "customer",
+        search: "passenger1",
+    });
+    expect(second.pagination).toEqual({ ...first.pagination, currentPage: 2 });
+});
+
+test("returns an empty list and zero totals when no user matches both filters", async () => {
+    const { body } = await admin.get("/api/users")
+        .query({ role: "admin", search: "passenger", page: 1, limit: 5 })
+        .expect(200);
+
+    expect(body).toEqual({
+        users: [],
+        pagination: {
+            currentPage: 1,
+            itemsPerPage: 5,
+            totalItems: 0,
+            totalPages: 0,
+            role: "admin",
+            search: "passenger",
+        },
+    });
+});
