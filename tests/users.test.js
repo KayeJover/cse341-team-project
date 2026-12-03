@@ -51,7 +51,44 @@ test("only admins can open User Admin or read its API", async () => {
     expect((await admin.get("/users").expect(200)).text).toContain("User Admin");
 });
 
-test("returns two pages sorted by username and exposes only list fields", async () => {
+test("returns known accounts without private authentication fields", async () => {
+    const adminAccount = await User.findOne({ username: "admin-user" });
+    const customerAccount = await User.findOne({ username: "passenger00" });
+    const { body } = await admin.get("/api/users").expect(200);
+
+    expect(body.users).toEqual(expect.arrayContaining([
+        {
+            id: adminAccount.id,
+            displayName: "Admin User",
+            username: "admin-user",
+            email: "admin@example.com",
+            role: "admin",
+        },
+        {
+            id: customerAccount.id,
+            displayName: "Passenger 00",
+            username: "passenger00",
+            email: "p00@example.com",
+            role: "customer",
+        },
+    ]));
+    for (const user of body.users) {
+        expect(Object.keys(user).sort()).toEqual(["displayName", "email", "id", "role", "username"]);
+    }
+});
+
+test.each([
+    ["admin-user", "Admin User", "admin@example.com", "admin"],
+    ["passenger00", "Passenger 00", "p00@example.com", "customer"],
+])("returns the signed-in profile for %s without private fields", async (username, displayName, email, role) => {
+    const agent = role === "admin" ? admin : customer;
+    const account = await User.findOne({ username });
+    const { body } = await agent.get("/api/auth/me").expect(200);
+
+    expect(body.user).toEqual({ id: account.id, displayName, username, email, role });
+});
+
+test("returns two pages sorted by username", async () => {
     const first = (await admin.get("/api/users").expect(200)).body;
     const second = (await admin.get("/api/users?page=2").expect(200)).body;
     expect(first.pagination).toMatchObject({
@@ -64,8 +101,6 @@ test("returns two pages sorted by username and exposes only list fields", async 
         "admin-user",
         ...Array.from({ length: 12 }, (_, i) => `passenger${String(i).padStart(2, "0")}`),
     ]);
-    expect(Object.keys(users[0]).sort()).toEqual(["displayName", "email", "id", "role", "username"]);
-    expect(users[0].role).toBe("admin");
     expect((await admin.get("/api/users?page=3").expect(200)).body.users).toEqual([]);
     expect((await admin.get("/api/users?limit=3").expect(200)).body.users).toHaveLength(3);
 });
