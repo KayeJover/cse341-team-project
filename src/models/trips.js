@@ -37,9 +37,10 @@ export async function getAllTrips(
 
     const [trips, total, filterOptions] = await Promise.all([
         Trip.find(query)
-            .skip(skip)
-            .limit(limit)
-            .lean(),
+        .sort({ _id: 1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
         Trip.countDocuments(query),
         getTripFilters()
     ]);

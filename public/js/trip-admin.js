@@ -11,6 +11,17 @@ let stations = [];
 let schedules = [];
 let busy = false;
 
+const PAGE_SIZE = 10;
+
+let currentPage = 1;
+let totalPages = 0;
+let totalRecords = 0;
+
+const previousPageButton = document.querySelector("#previous-page");
+const nextPageButton = document.querySelector("#next-page");
+const paginationInfo = document.querySelector("#pagination-info");
+const tripResultsCount = document.querySelector("#trip-results-count");
+
 /**
  * Display feedback to the administrator.
  */
@@ -62,32 +73,60 @@ function setBusy(value) {
     ).forEach((button) => {
         button.disabled = value;
     });
+     updatePaginationControls();
 }
 
 /**
  * Retrieve every page of trips from the existing API.
  */
-async function fetchAllTrips() {
-    const allTrips = [];
-    let page = 1;
-    let totalPages = 1;
+/**
+ * Retrieve one page of trips from the existing API.
+ */
+async function fetchTripsPage(page = 1) {
+    const result = await requestJson(
+        `/api/trips?page=${page}&limit=${PAGE_SIZE}`
+    );
 
-    do {
-        const result = await requestJson(
-            `/api/trips?page=${page}&limit=100`
-        );
+    if (
+        !Array.isArray(result.data) ||
+        !result.pagination
+    ) {
+        throw new Error("Invalid trip pagination data received.");
+    }
 
-        if (!Array.isArray(result.data)) {
-            throw new Error("Invalid trip data received.");
-        }
+    return result;
+}
 
-        allTrips.push(...result.data);
+/**
+ * Update pagination buttons and record information.
+ */
+function updatePaginationControls() {
+    previousPageButton.disabled =
+        busy || currentPage <= 1;
 
-        totalPages = result.pagination?.totalPages ?? 1;
-        page += 1;
-    } while (page <= totalPages);
+    nextPageButton.disabled =
+        busy || currentPage >= totalPages;
 
-    return allTrips;
+    paginationInfo.textContent =
+        totalRecords === 0
+            ? "Page 0 of 0"
+            : `Page ${currentPage} of ${totalPages}`;
+
+    if (totalRecords === 0) {
+        tripResultsCount.textContent = "No trips found.";
+        return;
+    }
+
+    const firstRecord =
+        (currentPage - 1) * PAGE_SIZE + 1;
+
+    const lastRecord = Math.min(
+        firstRecord + trips.size - 1,
+        totalRecords
+    );
+
+    tripResultsCount.textContent =
+        `Showing ${firstRecord}–${lastRecord} of ${totalRecords} trips`;
 }
 
 /**
@@ -191,16 +230,19 @@ function renderTrips() {
     tripList.append(grid);
 }
 
+
 /**
- * Retrieve trips, stations and schedules.
+ * Retrieve the requested page, stations and schedules.
  */
-async function refreshData() {
-    const [tripData, stationData, scheduleData] =
-        await Promise.all([
-            fetchAllTrips(),
-            requestJson("/api/stations"),
-            requestJson("/api/admin/schedules"),
-        ]);
+async function refreshData(page = currentPage) {
+    const [initialTripData, stationData, scheduleData] =
+    await Promise.all([
+        fetchTripsPage(page),
+        requestJson("/api/stations"),
+        requestJson("/api/admin/schedules"),
+    ]);
+    
+   let tripData = initialTripData;
 
     if (
         !Array.isArray(stationData.stations) ||
@@ -209,9 +251,24 @@ async function refreshData() {
         throw new Error("Invalid station or schedule data.");
     }
 
+    // Return to the last available page if records
+    // have been deleted from the current page.
+    const lastPage = Math.max(
+        1,
+        tripData.pagination.totalPages
+    );
+
+    if (page > lastPage) {
+        tripData = await fetchTripsPage(lastPage);
+    }
+
+    currentPage = tripData.pagination.currentPage;
+    totalPages = tripData.pagination.totalPages;
+    totalRecords = tripData.pagination.totalRecords;
+
     trips.clear();
 
-    for (const trip of tripData) {
+    for (const trip of tripData.data) {
         trips.set(trip.id, trip);
     }
 
@@ -219,12 +276,14 @@ async function refreshData() {
     schedules = scheduleData.schedules;
 
     renderTrips();
+    updatePaginationControls();
 }
 
+
 /**
- * Load all information when the page opens.
+ * Load the requested page of trips.
  */
-async function loadData() {
+async function loadData(page = currentPage) {
     if (busy) {
         return;
     }
@@ -233,7 +292,7 @@ async function loadData() {
     showMessage("Loading trips...");
 
     try {
-        await refreshData();
+        await refreshData(page);
 
         editor.hidden = true;
 
@@ -459,7 +518,7 @@ async function saveTrip(event) {
     setBusy(true);
 
     try {
-        const result = await requestJson(
+        await requestJson(
             `/api/trips/${encodeURIComponent(tripId)}`,
             {
                 method: "PUT",
@@ -470,12 +529,18 @@ async function saveTrip(event) {
             }
         );
 
-        trips.set(tripId, result.trip);
-
-        renderTrips();
         editor.hidden = true;
 
-        showMessage("Trip updated successfully.");
+try {
+    await refreshData(currentPage);
+    showMessage("Trip updated successfully.");
+} catch (error) {
+    showMessage(
+        `Trip updated, but refreshing failed: ${error.message}`,
+        true
+    );
+}
+
     } catch (error) {
         showMessage(error.message, true);
     } finally {
@@ -511,15 +576,18 @@ async function deleteTrip(tripId) {
             }
         );
 
-        trips.delete(tripId);
+editor.hidden = true;
 
-        renderTrips();
+try {
+    await refreshData(currentPage);
+    showMessage("Trip deleted successfully.");
+} catch (error) {
+    showMessage(
+        `Trip deleted, but refreshing failed: ${error.message}`,
+        true
+    );
+}
 
-        if (readValue("#trip-id") === tripId) {
-            editor.hidden = true;
-        }
-
-        showMessage("Trip deleted successfully.");
     } catch (error) {
         showMessage(error.message, true);
     } finally {
@@ -629,6 +697,20 @@ document.querySelector("#cancel-edit")
     });
 
 document.querySelector("#reload-trips")
-    .addEventListener("click", loadData);
+    .addEventListener("click", () => {
+        loadData(currentPage);
+    });
 
-loadData();
+previousPageButton.addEventListener("click", () => {
+    if (!busy && currentPage > 1) {
+        loadData(currentPage - 1);
+    }
+});
+
+nextPageButton.addEventListener("click", () => {
+    if (!busy && currentPage < totalPages) {
+        loadData(currentPage + 1);
+    }
+});
+
+loadData(1);

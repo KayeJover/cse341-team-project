@@ -214,3 +214,50 @@
         padding: 16px;
     }
 }
+
+/* Week 05: Trip administration pagination */
+
+.trip-admin-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    padding: 1rem 0;
+}
+
+.trip-admin-pagination button {
+    padding: 0.65rem 1.2rem;
+    border: 1px solid #2457a7;
+    border-radius: 6px;
+    background-color: #2457a7;
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.trip-admin-pagination button:hover:not(:disabled) {
+    background-color: #193f7c;
+}
+
+.trip-admin-pagination button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.trip-admin-pagination button:focus-visible {
+    outline: 3px solid #2457a7;
+    outline-offset: 3px;
+}
+
+#pagination-info {
+    font-weight: 600;
+    text-align: center;
+}
+
+#trip-results-count {
+    text-align: center;
+    margin-top: 0.5rem;
+    font-size: 0.95rem;
+}

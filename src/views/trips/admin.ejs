@@ -26,6 +26,27 @@
         <div id="admin-trips-list">
             <p>Loading trips...</p>
         </div>
+
+        <nav class="trip-admin-pagination"
+     aria-label="Trip list pagination">
+
+    <button type="button" id="previous-page" disabled>
+        Previous
+    </button>
+
+    <span id="pagination-info"
+          role="status"
+          aria-live="polite">
+        Page 1
+    </span>
+
+    <button type="button" id="next-page" disabled>
+        Next
+    </button>
+
+</nav>
+
+<p id="trip-results-count" aria-live="polite"></p>
     </section>
 
     <!-- Trip editing form. -->
