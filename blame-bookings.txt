@@ -1,0 +1,36 @@
+30bc0670 (Sam Levi Samson 2026-11-19 01:33:56 +0530 55)             .expect(200);
+30bc0670 (Sam Levi Samson 2026-11-19 01:33:56 +0530 56) 
+40e715f9 (Sam Levi Samson 2026-11-25 00:08:10 +0530 57)         expect(response.body).toHaveProperty("bookings");
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 58)     }, 10000);
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 59) 
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 60)     test("GET /api/bookings returns pagination metadata", async () => {
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 61)         const admin = await signIn(
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 62)             "paginationadmin",
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 63)             "paginationadmin@example.com",
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 64)             "admin"
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 65)         );
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 66) 
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 67)         const response = await admin
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 68)             .get("/api/bookings?page=1")
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 69)             .expect(200);
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 70) 
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 71)         expect(response.body).toHaveProperty("bookings");
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 72)         expect(response.body).toHaveProperty("pagination");
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 73) 
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 74)         expect(response.body.pagination).toMatchObject({
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 75)             currentPage: 1,
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 76)             limit: 10,
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 77)             totalBookings: response.body.count,
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 78)         });
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 79) 
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 80)         expect(response.body.bookings.length).toBeLessThanOrEqual(10);
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 81)         expect(response.body.pagination.totalPages).toBeGreaterThanOrEqual(0);
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 82)         expect(response.body.pagination.hasPreviousPage).toBe(false);
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 83)     });
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 84) 
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 85)     test("GET /api/bookings rejects an invalid page number", async () => {
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 86)         const admin = await signIn(
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 87)             "invalidpageadmin",
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 88)             "invalidpageadmin@example.com",
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 89)             "admin"
+b20caa99 (hyeyendeler-hub 2026-11-25 17:34:06 +0300 90)         );
