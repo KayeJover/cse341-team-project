@@ -9,11 +9,12 @@ import {
     logout,
 } from "../controllers/auth.js";
 
-import { requireApiLogin, requireAuth, requireApiRole } from "../middleware/auth.js";
+import { requireApiLogin, requireApiRole, requireAuth } from "../middleware/auth.js";
 
 import {
     getAllTrips,
     getTripById,
+    createTrip,
     updateTripHandler,
     deleteTripHandler,
 } from "../controllers/trips.js";
@@ -48,7 +49,10 @@ import {
     deleteBookingHandler,
 } from "../controllers/bookings.js";
 
+import usersRouter from "./users-routes.js";
+
 const router = Router();
+router.use("/users", usersRouter);
 
 // ==========================================
 // AUTHENTICATION API
@@ -86,19 +90,50 @@ router.get("/auth/me", requireAuth, (req, res) => {
  * /trips:
  *   get:
  *     summary: Get all trips
+ *     description: Retrieve trips with pagination, keyword search, and region and season filters.
  *     tags: [Trips]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *           minimum: 1
+ *         description: Page number
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           minimum: 1
+ *           maximum: 100
+ *         description: Number of trips per page
+ *       - in: query
+ *         name: keyword
+ *         schema:
+ *           type: string
+ *         description: Search trip names and descriptions
+ *       - in: query
+ *         name: region
+ *         schema:
+ *           type: string
+ *           default: all
+ *         description: Filter trips by region
+ *       - in: query
+ *         name: season
+ *         schema:
+ *           type: string
+ *           default: all
+ *         description: Filter trips by season
  *     responses:
  *       200:
- *         description: List of all trips
+ *         description: Paginated list of trips
  *         content:
  *           application/json:
  *             schema:
- *               type: object
- *               properties:
- *                 trips:
- *                   type: array
- *                   items:
- *                     $ref: '#/components/schemas/Trip'
+ *               $ref: '#/components/schemas/PaginatedTripsResponse'
+ *       400:
+ *         description: Invalid pagination, search, or filter parameters
  *       500:
  *         description: Failed to fetch trips
  */
@@ -131,60 +166,141 @@ router.get("/auth/me", requireAuth, (req, res) => {
  *       500:
  *         description: Failed to fetch trip
  *
- * components:
- *   schemas:
- *     Trip:
- *       type: object
- *       properties:
- *         id:
+ */
+
+/**
+ * @swagger
+ * /trips:
+ *   post:
+ *     summary: Create a new trip
+ *     description: Creates a trip. Administrator access is required.
+ *     tags: [Trips]
+ *     security:
+ *       - sessionCookie: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/TripCreateRequest'
+ *     responses:
+ *       201:
+ *         description: Trip created successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/TripWriteResponse'
+ *       400:
+ *         description: Invalid trip information
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Administrator access required
+ *       409:
+ *         description: A trip with this ID already exists
+ *       500:
+ *         description: Failed to create trip
+ */
+
+/**
+ * @swagger
+ * /trips/{tripId}:
+ *   put:
+ *     summary: Update an existing trip
+ *     description: Updates an existing trip. Administrator access is required.
+ *     tags: [Trips]
+ *     security:
+ *       - sessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: tripId
+ *         required: true
+ *         schema:
  *           type: string
- *         name:
+ *         description: Unique trip ID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/TripUpdateRequest'
+ *     responses:
+ *       200:
+ *         description: Trip updated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/TripWriteResponse'
+ *       400:
+ *         description: Invalid or empty update information
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Administrator access required
+ *       404:
+ *         description: Trip not found
+ *       500:
+ *         description: Failed to update trip
+ */
+
+/**
+ * @swagger
+ * /trips/{tripId}:
+ *   delete:
+ *     summary: Delete a trip
+ *     description: Deletes an existing trip. Administrator access is required.
+ *     tags: [Trips]
+ *     security:
+ *       - sessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: tripId
+ *         required: true
+ *         schema:
  *           type: string
- *         description:
- *           type: string
- *         region:
- *           type: string
- *         startStation:
- *           type: string
- *         endStation:
- *           type: string
- *         duration:
- *           type: string
- *         distance:
- *           type: number
- *         highlights:
- *           type: array
- *           items:
- *             type: string
- *         bestSeason:
- *           type: string
- *         operatingMonths:
- *           type: array
- *           items:
- *             type: integer
- *         imageUrl:
- *           type: string
+ *         description: Unique trip ID
+ *     responses:
+ *       200:
+ *         description: Trip deleted successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/TripWriteResponse'
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Administrator access required
+ *       404:
+ *         description: Trip not found
+ *       500:
+ *         description: Failed to delete trip
  */
 
 // Trips routes
 router.get("/trips", getAllTrips);
 router.get("/trips/:tripId", getTripById);
 
-// Protected trip update route
+// Administrator-only Trips write routes
+// Administrator-only Trips write routes.
+router.post(
+    "/trips",
+    requireApiRole("admin"),
+    createTrip
+);
+
 router.put(
     "/trips/:tripId",
     requireApiRole("admin"),
     updateTripHandler
 );
 
-// Protected trip delete route
 router.delete(
     "/trips/:tripId",
     requireApiRole("admin"),
     deleteTripHandler
 );
 
-// Protected administrative schedule routes
+// Protected administrative schedule routes.
 router.get(
     "/admin/schedules",
     requireApiRole("admin"),
@@ -197,7 +313,6 @@ router.get(
     getAdminTripSchedulesHandler
 );
 
-// Reassign an existing schedule to a trip.
 router.put(
     "/admin/schedules/:scheduleId",
     requireApiRole("admin"),
@@ -338,6 +453,11 @@ router.get("/trains/:id", getTrainById);
 /**
  * @swagger
  * components:
+ *   securitySchemes:
+ *     sessionCookie:
+ *       type: apiKey
+ *       in: cookie
+ *       name: kizuna.sid
  *   schemas:
  *     Schedule:
  *       type: object
@@ -371,9 +491,141 @@ router.get("/trains/:id", getTrainById);
  *         message:
  *           type: string
  *           example: Trip not found
+ *
+ *     Trip:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *         name:
+ *           type: string
+ *         description:
+ *           type: string
+ *         region:
+ *           type: string
+ *         startStation:
+ *           type: string
+ *         endStation:
+ *           type: string
+ *         duration:
+ *           type: string
+ *         distance:
+ *           type: number
+ *         highlights:
+ *           type: array
+ *           items:
+ *             type: string
+ *         bestSeason:
+ *           type: string
+ *         operatingMonths:
+ *           type: array
+ *           items:
+ *             type: integer
+ *         imageUrl:
+ *           type: string
+ *
+ *     TripCreateRequest:
+ *       type: object
+ *       description: Fields accepted when creating a trip
+ *       properties:
+ *         id:
+ *           type: string
+ *         name:
+ *           type: string
+ *         description:
+ *           type: string
+ *         region:
+ *           type: string
+ *         startStation:
+ *           type: string
+ *         endStation:
+ *           type: string
+ *         duration:
+ *           type: string
+ *         distance:
+ *           type: number
+ *         highlights:
+ *           type: array
+ *           items:
+ *             type: string
+ *         bestSeason:
+ *           type: string
+ *         operatingMonths:
+ *           type: array
+ *           items:
+ *             type: integer
+ *         imageUrl:
+ *           type: string
+ *
+ *     TripUpdateRequest:
+ *       type: object
+ *       description: Fields accepted when updating a trip. The ID cannot be changed.
+ *       properties:
+ *         name:
+ *           type: string
+ *         description:
+ *           type: string
+ *         region:
+ *           type: string
+ *         startStation:
+ *           type: string
+ *         endStation:
+ *           type: string
+ *         duration:
+ *           type: string
+ *         distance:
+ *           type: number
+ *         highlights:
+ *           type: array
+ *           items:
+ *             type: string
+ *         bestSeason:
+ *           type: string
+ *         operatingMonths:
+ *           type: array
+ *           items:
+ *             type: integer
+ *         imageUrl:
+ *           type: string
+ *
+ *     TripWriteResponse:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *         trip:
+ *           $ref: '#/components/schemas/Trip'
+ *
+ *     PaginatedTripsResponse:
+ *       type: object
+ *       properties:
+ *         data:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/Trip'
+ *         pagination:
+ *           type: object
+ *           properties:
+ *             currentPage:
+ *               type: integer
+ *             limit:
+ *               type: integer
+ *             totalRecords:
+ *               type: integer
+ *             totalPages:
+ *               type: integer
+ *         filters:
+ *           type: object
+ *           properties:
+ *             regions:
+ *               type: array
+ *               items:
+ *                 type: string
+ *             seasons:
+ *               type: array
+ *               items:
+ *                 type: string
  */
-
-
 
 router.get(
     "/trips/:tripId/schedules",
@@ -651,6 +903,8 @@ router.get(
  *         description: Booking not found
  *       500:
  *         description: Server error
+  *       409:
+ *         description: Cannot delete a trip with existing bookings or schedules
  */
 
 // Bookings routes

@@ -1,4 +1,4 @@
-
+import Trip from "../models/schemas/trips.js";
 import {
     getTripById as findTripById,
     getAllTrips as findAllTrips,
@@ -176,7 +176,7 @@ export async function updateTripHandler(req, res) {
 
         if (Object.keys(updates).length === 0) {
             return res.status(400).json({
-                message: "No valid update fields provided.",
+                message: "At least one valid field is required.",
             });
         }
 
@@ -347,12 +347,91 @@ export async function deleteTripHandler(req, res) {
 
         return res.status(200).json({
             message: "Trip deleted successfully.",
+            trip,
         });
     } catch (error) {
         console.error("Error deleting trip:", error);
 
         return res.status(500).json({
             message: "Failed to delete trip.",
+        });
+    }
+}
+
+
+/**
+ * Create a new trip.
+ * Administrator access is enforced by the API route.
+ */
+export async function createTrip(req, res) {
+    try {
+        if (
+            !req.body ||
+            typeof req.body !== "object" ||
+            Array.isArray(req.body)
+        ) {
+            return res.status(400).json({
+                message: "A valid trip object is required.",
+            });
+        }
+
+        const allowedFields = [
+            "id",
+            "name",
+            "description",
+            "region",
+            "startStation",
+            "endStation",
+            "duration",
+            "distance",
+            "highlights",
+            "bestSeason",
+            "operatingMonths",
+            "imageUrl",
+        ];
+
+        const tripData = Object.fromEntries(
+            Object.entries(req.body).filter(([field]) =>
+                allowedFields.includes(field)
+            )
+        );
+
+        const existingTrip = await Trip.findOne({
+            id: tripData.id,
+        }).lean();
+
+        if (existingTrip) {
+            return res.status(409).json({
+                message: "A trip with this ID already exists.",
+            });
+        }
+
+        const trip = await Trip.create(tripData);
+
+        return res.status(201).json({
+            message: "Trip created successfully.",
+            trip,
+        });
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.status(409).json({
+                message: "A trip with this ID already exists.",
+            });
+        }
+
+        if (error.name === "ValidationError") {
+            return res.status(400).json({
+                message: "Invalid trip information.",
+                errors: Object.values(error.errors).map(
+                    (item) => item.message
+                ),
+            });
+        }
+
+        console.error("Error creating trip:", error);
+
+        return res.status(500).json({
+            message: "Failed to create trip.",
         });
     }
 }
