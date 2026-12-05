@@ -169,3 +169,77 @@ describe("Protected Trip Administration", () => {
             .expect(400);
     });
 });
+
+    // Week 05: Trips Admin Pagination Tests
+
+    test("redirects unauthenticated users from trips-admin", async () => {
+        await request(app)
+            .get("/trips-admin")
+            .expect(302)
+            .expect("Location", "/login");
+    });
+
+    test("prevents customers from accessing trips-admin", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/__test-login/customer")
+            .expect(200);
+
+        await agent
+            .get("/trips-admin")
+            .expect(403);
+    });
+
+    test("displays pagination controls for administrators", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/__test-login/admin")
+            .expect(200);
+
+        const response = await agent
+            .get("/trips-admin")
+            .expect(200);
+
+        expect(response.text).toContain('id="previous-page"');
+        expect(response.text).toContain('id="next-page"');
+        expect(response.text).toContain('id="pagination-info"');
+        expect(response.text).toContain('id="trip-results-count"');
+    });
+
+    test("returns trips using the administration page size", async () => {
+        const response = await request(app)
+            .get("/api/trips?page=1&limit=10")
+            .expect(200);
+
+        expect(response.body.data).toHaveLength(6);
+
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            limit: 10,
+            totalRecords: 6,
+            totalPages: 1,
+        });
+    });
+
+    test("returns an empty page beyond the available trips", async () => {
+        const response = await request(app)
+            .get("/api/trips?page=2&limit=10")
+            .expect(200);
+
+        expect(response.body.data).toEqual([]);
+
+        expect(response.body.pagination).toEqual({
+            currentPage: 2,
+            limit: 10,
+            totalRecords: 6,
+            totalPages: 1,
+        });
+    });
+
+    test("rejects an invalid pagination page number", async () => {
+        await request(app)
+            .get("/api/trips?page=0&limit=10")
+            .expect(400);
+    });
