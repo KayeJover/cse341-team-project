@@ -135,4 +135,3 @@ describe("GET /api/trips pagination and search", () => {
         });
     });
 });
-

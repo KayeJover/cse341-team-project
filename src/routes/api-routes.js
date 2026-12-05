@@ -15,13 +15,16 @@ import {
     getAllTrips,
     getTripById,
     createTrip,
-    updateTrip,
-    deleteTrip,
+    updateTripHandler,
+    deleteTripHandler,
 } from "../controllers/trips.js";
 
 import {
     getSchedulesForTrip,
     getSchedulesForTripAndMonth,
+    getAllSchedulesHandler,
+    getAdminTripSchedulesHandler,
+    reassignScheduleHandler,
 } from "../controllers/schedules.js";
 
 import {
@@ -278,9 +281,43 @@ router.get("/trips", getAllTrips);
 router.get("/trips/:tripId", getTripById);
 
 // Administrator-only Trips write routes
-router.post("/trips", requireApiRole("admin"), createTrip);
-router.put("/trips/:tripId", requireApiRole("admin"), updateTrip);
-router.delete("/trips/:tripId", requireApiRole("admin"), deleteTrip);
+// Administrator-only Trips write routes.
+router.post(
+    "/trips",
+    requireApiRole("admin"),
+    createTrip
+);
+
+router.put(
+    "/trips/:tripId",
+    requireApiRole("admin"),
+    updateTripHandler
+);
+
+router.delete(
+    "/trips/:tripId",
+    requireApiRole("admin"),
+    deleteTripHandler
+);
+
+// Protected administrative schedule routes.
+router.get(
+    "/admin/schedules",
+    requireApiRole("admin"),
+    getAllSchedulesHandler
+);
+
+router.get(
+    "/admin/trips/:tripId/schedules",
+    requireApiRole("admin"),
+    getAdminTripSchedulesHandler
+);
+
+router.put(
+    "/admin/schedules/:scheduleId",
+    requireApiRole("admin"),
+    reassignScheduleHandler
+);
 
 // ==========================================
 // STATIONS API
@@ -454,7 +491,7 @@ router.get("/trains/:id", getTrainById);
  *         message:
  *           type: string
  *           example: Trip not found
- * 
+ *
  *     Trip:
  *       type: object
  *       properties:
@@ -866,6 +903,8 @@ router.get(
  *         description: Booking not found
  *       500:
  *         description: Server error
+  *       409:
+ *         description: Cannot delete a trip with existing bookings or schedules
  */
 
 // Bookings routes
