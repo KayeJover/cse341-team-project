@@ -1,8 +1,13 @@
 import { Router } from "express";
+
 import {
     requirePageLogin,
     requirePageRole,
 } from "../middleware/auth.js";
+
+import {
+    renderTripAdminPage,
+} from "../controllers/trips.js";
 
 const router = Router();
 
@@ -19,8 +24,25 @@ router.get(
     }
 );
 
-router.get("/users", requirePageRole("admin"), (req, res) => {
-    res.render("users", { title: "User Admin", user: req.user });
-});
+// Protected User Admin page.
+router.get(
+    "/users",
+    requirePageRole("admin"),
+    (req, res) => {
+    res.render("users", {
+        title: "User Admin",
+        user: req.user
+    });
+}
+
+);
+
+// Protected Trip Admin page.
+router.get(
+    ["/admin/trips", "/trips-admin"],
+    requirePageLogin(),
+    requirePageRole("admin"),
+    renderTripAdminPage
+);
 
 export default router;

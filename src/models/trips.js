@@ -37,9 +37,10 @@ export async function getAllTrips(
 
     const [trips, total, filterOptions] = await Promise.all([
         Trip.find(query)
-            .skip(skip)
-            .limit(limit)
-            .lean(),
+        .sort({ _id: 1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
         Trip.countDocuments(query),
         getTripFilters()
     ]);
@@ -63,4 +64,26 @@ export async function getTripFilters() {
     ]);
 
     return { regions, seasons };
+}
+
+
+/**
+ * Update an existing trip using its custom trip ID.
+ */
+export async function updateTripById(id, updates) {
+    return Trip.findOneAndUpdate(
+        { id },
+        { $set: updates },
+        {
+            returnDocument: "after",
+            runValidators: true,
+        }
+    ).lean();
+}
+
+/**
+ * Delete an existing trip using its custom trip ID.
+ */
+export async function deleteTripById(id) {
+    return Trip.findOneAndDelete({ id }).lean();
 }

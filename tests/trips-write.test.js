@@ -182,26 +182,58 @@ describe("Trips API write operations", () => {
     });
 
     test("DELETE /api/trips/:tripId deletes a trip for an administrator", async () => {
-        const admin = await signIn("tripdeleteadmin", "admin");
+    const admin = await signIn("tripdeleteadmin", "admin");
 
-        const response = await admin
-            .delete("/api/trips/alpine-panorama")
-            .expect(200);
+    const tripToDelete = {
+        ...newTrip,
+        id: "test-trip-for-deletion",
+        name: "Temporary Trip for Deletion",
+    };
 
-        expect(response.body.message).toBe(
-            "Trip deleted successfully."
-        );
+    // Create a trip without dependent bookings or schedules.
+    await admin
+        .post("/api/trips")
+        .send(tripToDelete)
+        .expect(201);
 
-        expect(response.body.trip.id).toBe("alpine-panorama");
+    const response = await admin
+        .delete(`/api/trips/${tripToDelete.id}`)
+        .expect(200);
 
-        const db = getDb();
+    expect(response.body.message).toBe(
+        "Trip deleted successfully."
+    );
 
-        const deletedTrip = await db.collection("trips").findOne({
-            id: "alpine-panorama",
-        });
+    expect(response.body.trip.id).toBe(tripToDelete.id);
 
-        expect(deletedTrip).toBeNull();
+    const db = getDb();
+
+    const deletedTrip = await db.collection("trips").findOne({
+        id: tripToDelete.id,
     });
+
+    expect(deletedTrip).toBeNull();
+});
+
+test("DELETE /api/trips/:tripId rejects deletion when dependencies exist", async () => {
+    const admin = await signIn("tripdependencyadmin", "admin");
+
+    const response = await admin
+        .delete("/api/trips/alpine-panorama")
+        .expect(409);
+
+    expect(response.body.message).toBe(
+        "Cannot delete a trip with existing bookings or schedules."
+    );
+
+    const db = getDb();
+
+    const existingTrip = await db.collection("trips").findOne({
+        id: "alpine-panorama",
+    });
+
+    expect(existingTrip).not.toBeNull();
+});
 
     test("DELETE /api/trips/:tripId returns 404 for a missing trip", async () => {
         const admin = await signIn("tripmissingdeleteadmin", "admin");
