@@ -261,3 +261,70 @@
     margin-top: 0.5rem;
     font-size: 0.95rem;
 }
+
+/* Week 05 Trips Admin Search and Filtering */
+
+.trip-admin-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+    padding: 1rem;
+    margin: 1rem 0;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+}
+
+.trip-admin-filters > div {
+    flex: 1 1 180px;
+}
+
+.trip-admin-filters label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 0.5rem;
+}
+
+.trip-admin-filters input,
+.trip-admin-filters select {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.7rem;
+    border: 1px solid #999;
+    border-radius: 4px;
+    font: inherit;
+}
+
+.trip-filter-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.trip-filter-actions button {
+    padding: 0.7rem 1rem;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    background-color: #2457a7;
+    color: white;
+}
+
+.trip-filter-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#reset-trip-filters {
+    background-color: #555;
+}
+
+@media (max-width: 600px) {
+    .trip-admin-filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .trip-admin-filters > div {
+        flex: auto;
+    }
+}

@@ -5,6 +5,34 @@ const editor = document.querySelector("#trip-editor");
 const editForm = document.querySelector("#trip-edit-form");
 const scheduleForm = document.querySelector("#schedule-assignment-form");
 
+
+
+const searchForm = document.querySelector(
+    "#trip-search-form"
+);
+
+const keywordInput = document.querySelector(
+    "#trip-search-keyword"
+);
+
+const regionFilter = document.querySelector(
+    "#trip-filter-region"
+);
+
+const seasonFilter = document.querySelector(
+    "#trip-filter-season"
+);
+
+const resetFiltersButton = document.querySelector(
+    "#reset-trip-filters"
+);
+
+let activeFilters = {
+    keyword: "",
+    region: "",
+    season: "",
+};
+
 const trips = new Map();
 const tripNames = new Map();
 
@@ -70,26 +98,43 @@ function setBusy(value) {
         "#admin-trips-list button, " +
         "#trip-edit-form button, " +
         "#schedule-assignment-form button, " +
-        "#reload-trips"
-    ).forEach((button) => {
-        button.disabled = value;
+        "#reload-trips" +
+        "#trip-search-form button, " +
+        "#trip-search-form input, " +
+        "#trip-search-form select"
+    ).forEach((element) => {
+        element.disabled = value;
     });
      updatePaginationControls();
 }
 
+
 /**
- * Retrieve every page of trips from the existing API.
+ * Retrieve a page of trips using active search and filters.
  */
 async function fetchTripsPage(page = 1) {
+    const params = new URLSearchParams({
+        page: String(page),
+        limit: String(PAGE_SIZE),
+    });
+
+    for (const [key, value] of Object.entries(activeFilters)) {
+        if (value) {
+            params.set(key, value);
+        }
+    }
+
     const result = await requestJson(
-        `/api/trips?page=${page}&limit=${PAGE_SIZE}`
+        `/api/trips?${params.toString()}`
     );
 
     if (
         !Array.isArray(result.data) ||
         !result.pagination
     ) {
-        throw new Error("Invalid trip pagination data received.");
+        throw new Error(
+            "Invalid trip pagination data received."
+        );
     }
 
     return result;
@@ -228,6 +273,50 @@ function renderTrips() {
     tripList.append(grid);
 }
 
+/**
+ * Populate a filter dropdown while preserving its selection.
+ */
+function populateFilterOptions(
+    select,
+    values,
+    defaultLabel,
+    selectedValue
+) {
+    select.replaceChildren();
+
+    select.add(new Option(defaultLabel, ""));
+
+    for (const value of values) {
+        select.add(new Option(value, value));
+    }
+
+    select.value = selectedValue;
+}
+
+
+/**
+ * Populate region and season filters from the API.
+ */
+function updateFilterOptions(filters) {
+    if (!filters) {
+        return;
+    }
+
+    populateFilterOptions(
+        regionFilter,
+        filters.regions ?? [],
+        "All Regions",
+        activeFilters.region
+    );
+
+    populateFilterOptions(
+        seasonFilter,
+        filters.seasons ?? [],
+        "All Seasons",
+        activeFilters.season
+    );
+}
+
 
 /**
  * Retrieve the requested page, stations and schedules.
@@ -274,6 +363,7 @@ async function refreshData(page = currentPage) {
     stations = stationData.stations;
     schedules = scheduleData.schedules;
 
+    updateFilterOptions(tripData.filters);
     renderTrips();
     updatePaginationControls();
 }
@@ -284,7 +374,7 @@ async function refreshData(page = currentPage) {
  */
 async function loadData(page = currentPage) {
     if (busy) {
-        return;
+        return false;
     }
 
     setBusy(true);
@@ -296,10 +386,15 @@ async function loadData(page = currentPage) {
         editor.hidden = true;
 
         showMessage(
-            `${trips.size} trip(s) loaded successfully.`
+            trips.size === 0
+                ? "No matching trips found."
+                : `${trips.size} trip(s) loaded successfully.`
         );
+
+        return true;
     } catch (error) {
         showMessage(error.message, true);
+        return false;
     } finally {
         setBusy(false);
     }
@@ -750,6 +845,63 @@ previousPageButton.addEventListener("click", () => {
 nextPageButton.addEventListener("click", () => {
     if (!busy && currentPage < totalPages) {
         loadData(currentPage + 1);
+    }
+});
+
+/**
+ * Apply keyword search and selected filters.
+ */
+searchForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (busy) {
+        return;
+    }
+
+    const previousFilters = activeFilters;
+
+    activeFilters = {
+        keyword: keywordInput.value.trim(),
+        region: regionFilter.value,
+        season: seasonFilter.value,
+    };
+
+    if (!(await loadData(1))) {
+        activeFilters = previousFilters;
+        restoreFilterInputs();
+    }
+});
+
+/**
+ * Restore filter inputs to the active criteria.
+ */
+function restoreFilterInputs() {
+    keywordInput.value = activeFilters.keyword;
+    regionFilter.value = activeFilters.region;
+    seasonFilter.value = activeFilters.season;
+}
+
+/**
+ * Clear search and filter criteria.
+ */
+resetFiltersButton.addEventListener("click", async () => {
+    if (busy) {
+        return;
+    }
+
+    const previousFilters = activeFilters;
+
+    activeFilters = {
+        keyword: "",
+        region: "",
+        season: "",
+    };
+
+    restoreFilterInputs();
+
+    if (!(await loadData(1))) {
+        activeFilters = previousFilters;
+        restoreFilterInputs();
     }
 });
 
