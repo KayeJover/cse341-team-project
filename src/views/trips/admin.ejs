@@ -23,6 +23,46 @@
     <section>
         <h2>All Trips</h2>
 
+        <form id="trip-search-form" class="trip-admin-filters">
+    <div>
+        <label for="trip-search-keyword">
+            Search Trips
+        </label>
+
+        <input
+            type="search"
+            id="trip-search-keyword"
+            placeholder="Search by name or description"
+        >
+    </div>
+
+    <div>
+        <label for="trip-filter-region">Region</label>
+
+        <select id="trip-filter-region">
+            <option value="">All Regions</option>
+        </select>
+    </div>
+
+    <div>
+        <label for="trip-filter-season">Season</label>
+
+        <select id="trip-filter-season">
+            <option value="">All Seasons</option>
+        </select>
+    </div>
+
+    <div class="trip-filter-actions">
+        <button type="submit" id="apply-trip-filters">
+            Search
+        </button>
+
+        <button type="button" id="reset-trip-filters">
+            Reset
+        </button>
+    </div>
+</form>
+
         <div id="admin-trips-list">
             <p>Loading trips...</p>
         </div>

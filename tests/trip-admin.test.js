@@ -243,3 +243,143 @@ describe("Protected Trip Administration", () => {
             .get("/api/trips?page=0&limit=10")
             .expect(400);
     });
+
+    // Week 05: Trips Admin Search and Filtering Tests
+
+describe("Trips Admin Search and Filtering", () => {
+    test("displays search and filtering controls for administrators", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/__test-login/admin")
+            .expect(200);
+
+        const response = await agent
+            .get("/trips-admin")
+            .expect(200);
+
+        expect(response.text).toContain('id="trip-search-form"');
+        expect(response.text).toContain('id="trip-search-keyword"');
+        expect(response.text).toContain('id="trip-filter-region"');
+        expect(response.text).toContain('id="trip-filter-season"');
+        expect(response.text).toContain('id="apply-trip-filters"');
+        expect(response.text).toContain('id="reset-trip-filters"');
+    });
+
+    test("returns available region and season filter options", async () => {
+        const response = await request(app)
+            .get("/api/trips?page=1&limit=10")
+            .expect(200);
+
+        expect(response.body.filters.regions)
+            .toContain("central");
+
+        expect(response.body.filters.seasons)
+            .toContain("autumn");
+
+        expect(response.body.filters.regions.length)
+            .toBeGreaterThan(0);
+
+        expect(response.body.filters.seasons.length)
+            .toBeGreaterThan(0);
+    });
+
+    test("supports combined keyword and region filtering", async () => {
+        const response = await request(app)
+            .get("/api/trips")
+            .query({
+                page: 1,
+                limit: 10,
+                keyword: "Sakura",
+                region: "kansai",
+            })
+            .expect(200);
+
+        expect(response.body.data).toHaveLength(1);
+
+        expect(response.body.data[0].name)
+            .toBe("Sakura Valley Limited");
+
+        expect(response.body.data[0].region)
+            .toBe("kansai");
+
+        expect(response.body.pagination.totalRecords)
+            .toBe(1);
+    });
+
+    test("supports pagination of filtered search results", async () => {
+        const firstPage = await request(app)
+            .get("/api/trips")
+            .query({
+                page: 1,
+                limit: 1,
+                region: "central",
+            })
+            .expect(200);
+
+        const secondPage = await request(app)
+            .get("/api/trips")
+            .query({
+                page: 2,
+                limit: 1,
+                region: "central",
+            })
+            .expect(200);
+
+        expect(firstPage.body.data).toHaveLength(1);
+        expect(secondPage.body.data).toHaveLength(1);
+
+        expect(firstPage.body.data[0].region)
+            .toBe("central");
+
+        expect(secondPage.body.data[0].region)
+            .toBe("central");
+
+        expect(firstPage.body.data[0].id)
+            .not.toBe(secondPage.body.data[0].id);
+
+        expect(firstPage.body.pagination.totalRecords)
+            .toBe(2);
+
+        expect(secondPage.body.pagination.currentPage)
+            .toBe(2);
+
+        expect(secondPage.body.pagination.totalPages)
+            .toBe(2);
+    });
+
+    test("returns empty results and correct pagination for unmatched searches", async () => {
+        const response = await request(app)
+            .get("/api/trips")
+            .query({
+                page: 1,
+                limit: 10,
+                keyword: "xyz-no-matching-trip-123",
+            })
+            .expect(200);
+
+        expect(response.body.data).toEqual([]);
+
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            limit: 10,
+            totalRecords: 0,
+            totalPages: 0,
+        });
+    });
+
+    test("returns all trips when search and filters are cleared", async () => {
+        const response = await request(app)
+            .get("/api/trips?page=1&limit=10")
+            .expect(200);
+
+        expect(response.body.data).toHaveLength(6);
+
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            limit: 10,
+            totalRecords: 6,
+            totalPages: 1,
+        });
+    });
+});
