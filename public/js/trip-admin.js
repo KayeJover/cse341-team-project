@@ -6,6 +6,7 @@ const editForm = document.querySelector("#trip-edit-form");
 const scheduleForm = document.querySelector("#schedule-assignment-form");
 
 const trips = new Map();
+const tripNames = new Map();
 
 let stations = [];
 let schedules = [];
@@ -78,9 +79,6 @@ function setBusy(value) {
 
 /**
  * Retrieve every page of trips from the existing API.
- */
-/**
- * Retrieve one page of trips from the existing API.
  */
 async function fetchTripsPage(page = 1) {
     const result = await requestJson(
@@ -269,8 +267,9 @@ async function refreshData(page = currentPage) {
     trips.clear();
 
     for (const trip of tripData.data) {
-        trips.set(trip.id, trip);
-    }
+    trips.set(trip.id, trip);
+    tripNames.set(trip.id, trip.name);
+}
 
     stations = stationData.stations;
     schedules = scheduleData.schedules;
@@ -329,6 +328,40 @@ function populateStationOptions(select, selectedId) {
 }
 
 /**
+ * Retrieve names of trips referenced by existing schedules.
+ */
+async function loadScheduleTripNames() {
+    const missingIds = [
+        ...new Set(
+            schedules
+                .map((schedule) => schedule.tripId)
+                .filter(
+                    (tripId) =>
+                        tripId && !tripNames.has(tripId)
+                )
+        ),
+    ];
+
+    await Promise.all(
+        missingIds.map(async (tripId) => {
+            try {
+                const result = await requestJson(
+                    `/api/trips/${encodeURIComponent(tripId)}`
+                );
+
+                const trip = result.trip ?? result;
+
+                if (trip.name) {
+                    tripNames.set(tripId, trip.name);
+                }
+            } catch {
+                // Use the trip ID if its name is unavailable.
+            }
+        })
+    );
+}
+
+/**
  * Display schedules assigned to the selected trip.
  */
 function renderSchedules(tripId) {
@@ -384,13 +417,13 @@ function renderSchedules(tripId) {
             continue;
         }
 
-        const sourceTrip = trips.get(schedule.tripId);
+        const sourceTripName = tripNames.get(schedule.tripId);
 
         const label =
-            `Schedule ${schedule.id}: ` +
-            `${schedule.departureTime} - ` +
-            `${schedule.arrivalTime} | ` +
-            `${sourceTrip?.name ?? schedule.tripId}`;
+    `Schedule ${schedule.id}: ` +
+    `${schedule.departureTime} - ` +
+    `${schedule.arrivalTime} | ` +
+    `${sourceTripName ?? schedule.tripId}`;
 
         select.add(
             new Option(label, String(schedule.id))
@@ -401,7 +434,7 @@ function renderSchedules(tripId) {
 /**
  * Open the editing form for an existing trip.
  */
-function openEditor(tripId) {
+async function openEditor(tripId) {
     const trip = trips.get(tripId);
 
     if (!trip) {
@@ -448,7 +481,14 @@ function openEditor(tripId) {
         trip.endStation
     );
 
+    setBusy(true);
+
+try {
+    await loadScheduleTripNames();
     renderSchedules(tripId);
+} finally {
+    setBusy(false);
+}
 
     editor.hidden = false;
 
