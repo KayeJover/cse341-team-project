@@ -1,4 +1,5 @@
-import { listUsers } from "../models/users.js";
+import { isObjectIdOrHexString } from "mongoose";
+import { deleteCustomer, listUsers, updateCustomerDisplayName } from "../models/users.js";
 
 function positiveInteger(value, defaultValue) {
     if (value === undefined) return defaultValue;
@@ -44,4 +45,35 @@ export async function getUsers(req, res) {
         console.error("Failed to load users:", error);
         return res.status(500).json({ message: "Failed to load users." });
     }
+}
+
+export async function updateUser(req, res) {
+    const { userId } = req.params;
+    const { displayName } = req.body ?? {};
+    if (!isObjectIdOrHexString(userId)) {
+        return res.status(400).json({ message: "Invalid user ID." });
+    }
+    if (typeof displayName !== "string" || !displayName.trim()
+        || Object.keys(req.body).length !== 1) {
+        return res.status(400).json({ message: "Provide only a non-empty display name." });
+    }
+
+    const user = await updateCustomerDisplayName(userId, displayName.trim());
+    if (!user) {
+        return res.status(404).json({ message: "Customer account not found." });
+    }
+
+    return res.json({ user });
+}
+
+export async function deleteUser(req, res) {
+    const { userId } = req.params;
+    if (!isObjectIdOrHexString(userId)) {
+        return res.status(400).json({ message: "Invalid user ID." });
+    }
+    if (!await deleteCustomer(userId)) {
+        return res.status(404).json({ message: "Customer account not found." });
+    }
+
+    return res.status(204).end();
 }

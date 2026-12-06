@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getUsers } from "../controllers/users.js";
+import { deleteUser, getUsers, updateUser } from "../controllers/users.js";
 import { requireApiRole } from "../middleware/auth.js";
 
 const router = Router();
@@ -70,5 +70,8 @@ const router = Router();
  *         description: Failed to load users
  */
 router.get("/", requireApiRole("admin"), getUsers);
+
+router.patch("/:userId", requireApiRole("admin"), updateUser);
+router.delete("/:userId", requireApiRole("admin"), deleteUser);
 
 export default router;

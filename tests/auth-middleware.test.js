@@ -1,4 +1,6 @@
 
+import { Types } from 'mongoose';
+import User from '../src/models/schemas/users.js';
 import { describe, expect, test, vi } from 'vitest';
 
 import {
@@ -30,21 +32,39 @@ function createMocks(user = null) {
 }
 
 describe('loadSessionUser', () => {
-    test('loads the logged-in user into req.user and res.locals.user', () => {
-        const user = { id: '1', username: 'testuser', role: 'customer' };
+    test('loads the logged-in account and refreshes its display name', async () => {
+        const user = { id: new Types.ObjectId().toString(), username: 'testuser', role: 'customer' };
         const { req, res, next } = createMocks(user);
+        const lean = vi.fn().mockResolvedValue({ displayName: 'Current Name' });
+        const findById = vi.spyOn(User, 'findById').mockReturnValue({ select: () => ({ lean }) });
 
-        loadSessionUser(req, res, next);
+        try {
+            await loadSessionUser(req, res, next);
 
-        expect(req.user).toEqual(user);
-        expect(res.locals.user).toEqual(user);
+            expect(findById).toHaveBeenCalledWith(user.id);
+            expect(req.user).toEqual({ ...user, displayName: 'Current Name' });
+            expect(res.locals.user).toEqual(req.user);
+            expect(next).toHaveBeenCalledOnce();
+        } finally {
+            findById.mockRestore();
+        }
+    });
+
+    test('clears a session with a malformed user ID', async () => {
+        const { req, res, next } = createMocks({ id: '1' });
+
+        await loadSessionUser(req, res, next);
+
+        expect(req.session.user).toBeUndefined();
+        expect(req.user).toBeNull();
+        expect(res.locals.user).toBeNull();
         expect(next).toHaveBeenCalledOnce();
     });
 
-    test('sets the user to null when nobody is logged in', () => {
+    test('sets the user to null when nobody is logged in', async () => {
         const { req, res, next } = createMocks();
 
-        loadSessionUser(req, res, next);
+        await loadSessionUser(req, res, next);
 
         expect(req.user).toBeNull();
         expect(res.locals.user).toBeNull();
