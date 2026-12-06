@@ -47,14 +47,43 @@ describe("Bookings API", () => {
         await initializeRoles();
     });
 
-    test("GET /api/bookings returns all bookings", async () => {
-        const admin = await signIn("railadmin", "admin@example.com", "admin");
+    test("GET /api/bookings returns all bookings for an administrator", async () => {
+        const admin = await signIn(
+            "railadmin",
+            "admin@example.com",
+            "admin"
+        );
+
+        await request(app)
+            .post("/api/bookings")
+            .send(validBooking)
+            .expect(201);
+
+        await request(app)
+            .post("/api/bookings")
+            .send({
+                ...validBooking,
+                passengers: [
+                    {
+                        ...validBooking.passengers[0],
+                        email: "another@example.com",
+                    },
+                ],
+            })
+            .expect(201);
 
         const response = await admin
             .get("/api/bookings")
             .expect(200);
 
-        expect(response.body).toHaveProperty("bookings");
+        expect(response.body.count).toBe(2);
+        expect(response.body.bookings).toHaveLength(2);
+
+        expect(
+            response.body.bookings.every(
+                (booking) => booking.ticketClass === "standard"
+            )
+        ).toBe(true);
     }, 10000);
 
     test("GET /api/bookings returns pagination metadata", async () => {
@@ -155,9 +184,13 @@ describe("Bookings API", () => {
         expect(response.body.count).toBe(1);
         expect(response.body.bookings).toHaveLength(1);
 
+        expect(response.body.bookings[0].passengers).toHaveLength(1);
+
         expect(
-            response.body.bookings[0].passengers.some(
-                (passenger) => passenger.email === email
+            response.body.bookings.every((booking) =>
+                booking.passengers.some(
+                    (passenger) => passenger.email === email
+                )
             )
         ).toBe(true);
     });
@@ -238,7 +271,7 @@ describe("Bookings API", () => {
         );
     });
 
-    test("GET /api/bookings/:bookingId returns a booking", async () => {
+    test("GET /api/bookings/:bookingId returns a booking for an administrator", async () => {
         const created = await request(app)
             .post("/api/bookings")
             .send(validBooking)
@@ -246,15 +279,27 @@ describe("Bookings API", () => {
 
         const bookingId = created.body.booking.id;
 
-        const admin = await signIn("railadmin", "admin@example.com", "admin");
+        const admin = await signIn(
+            "bookingreadadmin",
+            "bookingreadadmin@example.com",
+            "admin"
+        );
+
         const response = await admin
             .get(`/api/bookings/${bookingId}`)
             .expect(200);
 
-        expect(response.body.booking.id).toBe(bookingId);
-        expect(response.body.booking.ticketClass).toBe("standard");
-    });
+        expect(response.body.booking).toMatchObject({
+            id: bookingId,
+            ticketClass: "standard",
+            status: "confirmed",
+        });
 
+        expect(response.body.booking.passengers).toHaveLength(1);
+        expect(response.body.booking.passengers[0].email).toBe(
+            "john@example.com"
+        );
+    });
     test("GET /api/bookings/:bookingId returns 404 for an unknown booking", async () => {
         const admin = await signIn("railadmin", "admin@example.com", "admin");
         const response = await admin
