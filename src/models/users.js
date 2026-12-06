@@ -1,6 +1,35 @@
 import User from "./schemas/users.js";
 import Role from "./schemas/roles.js";
 
+export async function updateCustomerDisplayName(id, displayName) {
+    const role = await Role.findOne({ name: "customer" }).select("_id").lean();
+    if (!role) return null;
+
+    const user = await User.findOneAndUpdate(
+        { _id: id, role: role._id },
+        { $set: { displayName } },
+        { new: true, runValidators: true },
+    ).select("displayName username email").lean();
+
+    if (!user) return null;
+
+    return {
+        id: user._id,
+        displayName: user.displayName,
+        username: user.username,
+        email: user.email,
+        role: "customer",
+    };
+}
+
+export async function deleteCustomer(id) {
+    const role = await Role.findOne({ name: "customer" }).select("_id").lean();
+    if (!role) return false;
+
+    const result = await User.deleteOne({ _id: id, role: role._id });
+    return result.deletedCount === 1;
+}
+
 export async function listUsers({ page, limit, role, search }) {
     const filter = {};
     if (role) {

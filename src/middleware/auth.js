@@ -1,9 +1,24 @@
 
 
 
-// Load the logged-in user from the session.
-export function loadSessionUser(req, res, next) {
-    const user = req.session?.user || null;
+import { isObjectIdOrHexString } from "mongoose";
+import User from "../models/schemas/users.js";
+
+// Refresh the account behind a signed-in session before handling the request.
+export async function loadSessionUser(req, res, next) {
+    let user = req.session?.user || null;
+    if (user) {
+        const account = isObjectIdOrHexString(user.id)
+            ? await User.findById(user.id).select("displayName").lean()
+            : null;
+        if (!account) {
+            delete req.session.user;
+            user = null;
+        } else if (account.displayName !== user.displayName) {
+            user = { ...user, displayName: account.displayName };
+            req.session.user = user;
+        }
+    }
 
     req.user = user;
     res.locals.user = user;

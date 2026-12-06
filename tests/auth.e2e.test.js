@@ -1,5 +1,5 @@
 
-import { describe, expect, test, inject } from 'vitest';
+import { beforeEach, describe, expect, test, inject } from 'vitest';
 import request from 'supertest';
 import bcrypt from 'bcrypt';
 import User from '../src/models/schemas/users.js';
@@ -158,5 +158,81 @@ describe('Authentication E2E Tests', () => {
             'admin',
             'customer'
         ]);
+    });
+});
+
+describe('Users API write tests', () => {
+    let admin;
+    let customer;
+    let target;
+
+    beforeEach(async () => {
+        const accounts = [
+            { displayName: 'Write Admin', username: 'write_admin', email: 'write_admin@example.com' },
+            { displayName: 'Write Customer', username: 'write_customer', email: 'write_customer@example.com' }
+        ];
+        const password = 'WriteTest123!';
+        for (const account of accounts) {
+            await request(app).post('/api/auth/register').send({ ...account, password }).expect(201);
+        }
+        const adminRole = await Role.findOne({ name: 'admin' });
+        await User.updateOne({ username: accounts[0].username }, { role: adminRole._id });
+        target = await User.findOne({ username: accounts[1].username }).lean();
+
+        admin = request.agent(app);
+        customer = request.agent(app);
+        await admin.post('/api/auth/login').send({ username: accounts[0].username, password }).expect(200);
+        await customer.post('/api/auth/login').send({ username: accounts[1].username, password }).expect(200);
+    });
+
+    test('PATCH updates the customer display name and returns only public fields', async () => {
+        const { body } = await admin.patch(`/api/users/${target._id}`)
+            .send({ displayName: ' Updated Customer ' }).expect(200);
+
+        expect(body.user).toEqual({
+            id: target._id.toString(),
+            displayName: 'Updated Customer',
+            username: target.username,
+            email: target.email,
+            role: 'customer'
+        });
+        const saved = await User.findById(target._id).lean();
+        expect(saved).toMatchObject({
+            displayName: 'Updated Customer',
+            username: target.username,
+            email: target.email,
+            passwordHash: target.passwordHash,
+            role: target.role
+        });
+        const profile = await customer.get('/api/auth/me').expect(200);
+        expect(profile.body.user.displayName).toBe('Updated Customer');
+    });
+
+    test('PATCH rejects signed-out, customer, and invalid requests without updating the account', async () => {
+        const url = `/api/users/${target._id}`;
+        const change = { displayName: 'Denied Change' };
+
+        await request(app).patch(url).send(change).expect(401);
+        await customer.patch(url).send(change).expect(403);
+        await admin.patch(url).send({ ...change, role: 'admin' }).expect(400);
+        expect(await User.findById(target._id).lean()).toEqual(target);
+    });
+
+    test('DELETE removes the customer and rejects the deleted account’s existing session', async () => {
+        await admin.delete(`/api/users/${target._id}`).expect(204);
+        expect(await User.findById(target._id)).toBeNull();
+        await customer.get('/api/auth/me').expect(401);
+        await admin.delete(`/api/users/${target._id}`).expect(404);
+    });
+
+    test('DELETE rejects signed-out and customer requests and protects administrator accounts', async () => {
+        const url = `/api/users/${target._id}`;
+        const adminAccount = await User.findOne({ username: 'write_admin' }).lean();
+
+        await request(app).delete(url).expect(401);
+        await customer.delete(url).expect(403);
+        await admin.delete(`/api/users/${adminAccount._id}`).expect(404);
+        expect(await User.findById(target._id).lean()).toEqual(target);
+        expect(await User.findById(adminAccount._id).lean()).toEqual(adminAccount);
     });
 });
