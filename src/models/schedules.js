@@ -2,6 +2,12 @@
 import Schedule from "./schemas/schedules.js";
 import Trip from "./schemas/trips.js";
 
+export async function getAllSchedules() {
+    return Schedule.find({})
+        .sort({ id: 1 })
+        .lean();
+}
+
 export async function getScheduleById(id) {
     return Schedule.findOne({ id: Number(id) }).lean();
 }
