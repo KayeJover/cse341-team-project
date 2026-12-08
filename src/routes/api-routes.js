@@ -20,6 +20,8 @@ import {
 } from "../controllers/trips.js";
 
 import {
+    getAllSchedulesHandler,
+    getScheduleByIdHandler,
     getSchedulesForTrip,
     getSchedulesForTripAndMonth,
 } from "../controllers/schedules.js";
@@ -600,6 +602,60 @@ router.get(
         return getSchedulesForTrip(req, res);
     }
 );
+
+
+// ==========================================
+// SCHEDULES API
+// ==========================================
+
+/**
+ * @swagger
+ * tags:
+ *   name: Schedules
+ *   description: Train schedule information
+ */
+
+/**
+ * @swagger
+ * /schedules:
+ *   get:
+ *     summary: Get all schedules
+ *     description: Retrieves all active and inactive schedules.
+ *     tags: [Schedules]
+ *     responses:
+ *       200:
+ *         description: Schedules retrieved successfully
+ *       500:
+ *         description: Internal server error
+ */
+router.get("/schedules", getAllSchedulesHandler);
+
+/**
+ * @swagger
+ * /schedules/{scheduleId}:
+ *   get:
+ *     summary: Get a schedule by ID
+ *     tags: [Schedules]
+ *     parameters:
+ *       - in: path
+ *         name: scheduleId
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *         description: Unique schedule ID
+ *     responses:
+ *       200:
+ *         description: Schedule retrieved successfully
+ *       400:
+ *         description: Invalid schedule ID
+ *       404:
+ *         description: Schedule not found
+ *       500:
+ *         description: Internal server error
+ */
+router.get("/schedules/:scheduleId", getScheduleByIdHandler);
+
 
 
 /**

@@ -1,5 +1,56 @@
+import {
+    getAllSchedules,
+    getScheduleById,
+    getSchedulesByTripId,
+} from "../models/schedules.js";
 
-import { getSchedulesByTripId } from "../models/schedules.js";
+
+export async function getAllSchedulesHandler(req, res) {
+    try {
+        const schedules = await getAllSchedules();
+
+        return res.status(200).json({
+            count: schedules.length,
+            schedules,
+        });
+    } catch (error) {
+        console.error("Error fetching schedules:", error);
+
+        return res.status(500).json({
+            message: "Failed to fetch schedules",
+        });
+    }
+}
+
+export async function getScheduleByIdHandler(req, res) {
+    try {
+        const scheduleId = Number(req.params.scheduleId);
+
+        if (!Number.isInteger(scheduleId) || scheduleId < 1) {
+            return res.status(400).json({
+                message: "Invalid schedule ID",
+            });
+        }
+
+        const schedule = await getScheduleById(scheduleId);
+
+        if (!schedule) {
+            return res.status(404).json({
+                message: "Schedule not found",
+            });
+        }
+
+        return res.status(200).json({
+            schedule,
+        });
+    } catch (error) {
+        console.error("Error fetching schedule:", error);
+
+        return res.status(500).json({
+            message: "Failed to fetch schedule",
+        });
+    }
+}
 
 export async function getSchedulesForTrip(req, res) {
     try {
